@@ -1,8 +1,35 @@
 param(
     [Parameter(Mandatory=$true)][string] $InputFile,
-    [int] $BestCount = 3
+    [int] $BestCount = 3,
+    [bool] $DoLess = $false
 )
+
+function isGreater {
+    param(
+        [int]$l,
+        [int]$r
+    )
+    return $l -gt $r
+}
+
+function isLess {
+    param(
+        [int]$l,
+        [int]$r
+    )
+    return $l -lt $r
+}
+
 Write-Host "Finding best $BestCount ids in $InputFile"
+$cmp = @{}
+if($DoLess) {
+    Write-Host "Meaning least common"
+    $cmp = ${function:isLess}
+}
+else {
+    Write-Host "Meaning most common"
+    $cmp = ${function:isGreater}
+}
 
 if($BestCount -le 0) {
     throw "Invalid count $BestCount"
@@ -41,7 +68,7 @@ foreach($keyVal in $idToCount.GetEnumerator()) {
     for($i = 0; $i -lt $bestKeys.Count; ++$i) {
         $thisKey = $bestKeys[$i]
         $thisValue = $idToCount[$thisKey]
-        if($keyVal.Value -gt $thisValue) {
+        if(& $cmp $keyVal.Value $thisValue) {
             $bestKeys[$i] = $keyVal.Name
             $bestValues[$i] = $keyVal.Value
             # Add this to a list to see if any of the other best keys should now consider this value
@@ -56,7 +83,7 @@ foreach($keyVal in $idToCount.GetEnumerator()) {
         for($i = 0; $i -lt $bestKeys.Count; ++$i) {
             $thisKey = $bestKeys[$i]
             $thisValue = $idToCount[$thisKey]
-            if($tryValue -gt $thisValue) {
+            if(& $cmp $tryValue $thisValue) {
                 $bestKeys[$i] = $tryKey
                 $bestValues[$i] = $tryValue
                 $replacements += @($thisKey)
@@ -73,5 +100,3 @@ foreach($best in $bestKeys) {
 }
 
 Write-Host "Best values are $bestKeys repeated $bestValues with a product of $product"
-#$test = $idToCount.GetEnumerator() | Where-Object { $_.Value -ge 5 }
-#$test
