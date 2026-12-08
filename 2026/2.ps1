@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string] $InputFile,
-    [string] $Pattern = "roygbv"
+    [string] $Pattern = "roygbv",
+    [bool] $Rearrange = $False
 )
 
 function getDistance {
@@ -9,7 +10,6 @@ function getDistance {
         [int] $nextIndex,
         [int] $patternLength
     )
-    Write-Host "Get distance $currentIndex $nextIndex $patternLength"
     if($currentIndex -lt $nextIndex) {
         # If it's to the right, plain distance
         return $nextIndex - $currentIndex
@@ -28,7 +28,22 @@ function getBestDistance {
     return $result
 }
 
-$commands = Get-Content -Path $InputFile
+function getWorstChar {
+    param(
+        [int]$currentIndex,
+        [string]$pattern,
+        $charToCount
+    )
+    for($i = 0; $i -lt $pattern.Length; $i++) {
+        # Advance backwards from current index and wrap around
+        $pos = ($currentIndex - $i + $pattern.Length) % $pattern.Length
+        $posChar = $pattern[$pos]
+        if($charToCount[$posChar] -gt 0) {
+            return $posChar
+        }
+    }
+    return 0
+}
 
 # Map of character to all indices containing it
 $charToIndices = @{};
@@ -36,15 +51,31 @@ for($i = 0; $i -lt $Pattern.Length; $i++) {
     $charToIndices[$Pattern[$i]] += @($i);
 }
 
+$commands = (Get-Content -Path $InputFile).ToCharArray()
+
+if ($Rearrange) {
+    $charToCount = @{}
+    $commands | % { $charToCount[$_]++ }
+    $currentIndex = 0
+    $result = 0
+    for($i = 0; $i -lt $commands.Length; $i++) {
+        $worstChar = getWorstChar $currentIndex $Pattern $charToCount
+        $charToCount[$worstChar]--
+        $distance = getBestDistance $currentIndex $charToIndices[$worstChar] $Pattern.Length
+        $result += $distance
+        $currentIndex = ($currentIndex + $distance) % $Pattern.Length
+    }
+    $result
+    return
+}
+
 $result = 0
 $currentIndex = 0
-$commands.ToCharArray() | % {
+$commands | % {
 
     $distance = getBestDistance $currentIndex $charToIndices[$_] $Pattern.Length
     $result += $distance
-    $prevIndex = $currentIndex
     $currentIndex = ($currentIndex + $distance) % $Pattern.Length
-    Write-Host "$_ Advance $prevIndex by $distance to $currentIndex total $result"
 }
 
 $result
